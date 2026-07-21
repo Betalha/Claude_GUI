@@ -10,6 +10,10 @@ export function ClearSkillsDir() {
   return window['go']['main']['App']['ClearSkillsDir']();
 }
 
+export function GetSkillContent(arg1) {
+  return window['go']['main']['App']['GetSkillContent'](arg1);
+}
+
 export function GetSkillsDir() {
   return window['go']['main']['App']['GetSkillsDir']();
 }

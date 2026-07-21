@@ -5,6 +5,8 @@ export function CheckClaudeCLI():Promise<Record<string, any>>;
 
 export function ClearSkillsDir():Promise<void>;
 
+export function GetSkillContent(arg1:string):Promise<string>;
+
 export function GetSkillsDir():Promise<string>;
 
 export function GetWorkingDir():Promise<string>;

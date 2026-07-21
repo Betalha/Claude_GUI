@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -131,6 +132,33 @@ func (a *App) GetSkillsDir() string {
 // ClearSkillsDir reseta o diretório de skills (volta a usar skills do CLI).
 func (a *App) ClearSkillsDir() {
 	a.skillsDir = ""
+}
+
+// GetSkillContent lê e retorna o conteúdo concatenado dos arquivos .md de uma skill.
+func (a *App) GetSkillContent(skillName string) (string, error) {
+	if a.skillsDir == "" {
+		return "", fmt.Errorf("nenhum diretório de skills configurado")
+	}
+	skillDir := filepath.Join(a.skillsDir, skillName)
+	entries, err := os.ReadDir(skillDir)
+	if err != nil {
+		return "", err
+	}
+	var parts []string
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(strings.ToLower(e.Name()), ".md") {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(skillDir, e.Name()))
+		if err != nil {
+			return "", err
+		}
+		parts = append(parts, string(data))
+	}
+	if len(parts) == 0 {
+		return "", fmt.Errorf("nenhum arquivo .md encontrado em %s", skillDir)
+	}
+	return strings.Join(parts, "\n\n"), nil
 }
 
 // hasMDFiles verifica se um diretório contém ao menos um arquivo .md.
