@@ -28,6 +28,8 @@ app apenas executa o binário `claude` que você já usa.
 - **Go** e **Node/npm**.
 - **Fedora / RHEL:** `gcc gtk3-devel webkit2gtk4.1-devel`
   (outras distros: os equivalentes de GTK3 e WebKit2GTK).
+- **macOS:** Xcode Command Line Tools (`xcode-select --install`). Não precisa de
+  GTK/WebKit — o Wails usa o WKWebView nativo.
 - **Wails CLI:**
   ```bash
   go install github.com/wailsapp/wails/v2/cmd/wails@latest
@@ -36,24 +38,38 @@ app apenas executa o binário `claude` que você já usa.
 
 ## Como rodar
 
-Este projeto usa `webkit2gtk-4.1` (padrão no Fedora atual), que exige a build tag
-`webkit2_41`. Use o helper incluído:
+O helper `run.sh` detecta o sistema e aplica as opções certas — no Linux a build
+tag `webkit2_41` (padrão do Fedora atual), no macOS nenhuma tag:
 
 ```bash
 ./run.sh dev     # desenvolvimento com hot reload
-./run.sh build   # gera o binário em build/bin/nuevo_gui
-./run.sh         # executa o binário já compilado
+./run.sh build   # compila em build/bin/
+./run.sh         # executa o app já compilado
 ```
 
 Ou manualmente:
 
 ```bash
 export PATH="$PATH:$(go env GOPATH)/bin"
-wails dev   -tags webkit2_41   # desenvolvimento
-wails build -tags webkit2_41   # produção
+
+wails dev   -tags webkit2_41   # Linux  — desenvolvimento
+wails build -tags webkit2_41   # Linux  — produção
+
+wails dev                      # macOS  — desenvolvimento
+wails build                    # macOS  — produção (build/bin/nuevo_gui.app)
 ```
 
 > Em sistemas com `webkit2gtk-4.0` (mais antigos), remova a tag `webkit2_41`.
+
+### macOS
+
+- Binário universal (Intel + Apple Silicon): `wails build -platform darwin/universal`.
+- O app não é assinado/notarizado, então o Gatekeeper bloqueia na primeira
+  abertura. Use clique-direito → **Abrir**, ou `xattr -cr build/bin/nuevo_gui.app`.
+- Apps abertos pelo Finder/Dock não herdam o PATH do shell. Para que o `claude`
+  (e o `node` que ele usa) sejam encontrados mesmo assim, `claudebin.go` procura
+  o binário nos caminhos usuais — Homebrew, `~/.claude/local`, `~/.local/bin`,
+  nvm, bun, volta, asdf — e repassa um PATH ampliado ao subprocesso.
 
 ## Arquitetura
 
@@ -63,7 +79,8 @@ nuevo_gui/
 ├── app.go                  # bindings expostos ao frontend
 ├── claude.go               # gerencia o subprocesso `claude` e faz parse do JSONL
 ├── types.go                # structs do protocolo stream-json + payloads de eventos
-├── run.sh                  # helper dev/build/run (aplica a tag webkit2_41)
+├── claudebin.go            # localiza o binário 'claude' e amplia o PATH do subprocesso
+├── run.sh                  # helper dev/build/run (detecta Linux/macOS)
 └── frontend/
     └── src/
         ├── App.tsx              # layout raiz

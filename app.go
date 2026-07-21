@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"os"
-	"os/exec"
 	"strings"
 )
 
@@ -35,16 +34,15 @@ func (a *App) startup(ctx context.Context) {
 
 // CheckClaudeCLI verifica se o binário 'claude' está disponível e retorna a versão.
 func (a *App) CheckClaudeCLI() map[string]any {
-	path, err := exec.LookPath("claude")
+	cmd, err := claudeCommand("--version")
 	if err != nil {
-		return map[string]any{"available": false, "error": "binário 'claude' não encontrado no PATH"}
+		return map[string]any{"available": false, "error": err.Error()}
 	}
-	out, verr := exec.Command("claude", "--version").Output()
 	version := ""
-	if verr == nil {
+	if out, verr := cmd.Output(); verr == nil {
 		version = strings.TrimSpace(string(out))
 	}
-	return map[string]any{"available": true, "path": path, "version": version}
+	return map[string]any{"available": true, "path": claudeExe(), "version": version}
 }
 
 // SendMessage envia uma mensagem do usuário para o Claude.

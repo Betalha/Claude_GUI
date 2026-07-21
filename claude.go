@@ -115,7 +115,11 @@ func (m *ClaudeManager) runTurn(prompt, model, sessionID, cwd string) {
 		args = append(args, "--resume", sessionID)
 	}
 
-	cmd := exec.Command("claude", args...)
+	cmd, err := claudeCommand(args...)
+	if err != nil {
+		m.emit(EvtError, ErrorPayload{Message: err.Error()})
+		return
+	}
 	if cwd != "" {
 		cmd.Dir = cwd
 	}
