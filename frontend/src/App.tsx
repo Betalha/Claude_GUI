@@ -12,6 +12,7 @@ function App() {
   const {
     messages,
     skills,
+    skillsDir,
     usage,
     rateLimit,
     state,
@@ -21,6 +22,8 @@ function App() {
     runSkill,
     changeModel,
     newConversation,
+    selectSkillsDir,
+    clearSkillsDir,
   } = useClaude()
 
   const busy = state === 'running'
@@ -48,8 +51,11 @@ function App() {
         <div className="flex min-h-0 flex-1">
           <SkillSidebar
             skills={skills}
+            skillsDir={skillsDir}
             onRunSkill={runSkill}
             onNewConversation={newConversation}
+            onSelectDirectory={selectSkillsDir}
+            onClearDirectory={clearSkillsDir}
             disabled={busy}
           />
 

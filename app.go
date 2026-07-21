@@ -3,13 +3,17 @@ package main
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"strings"
+
+	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // App struct
 type App struct {
-	ctx    context.Context
-	claude *ClaudeManager
+	ctx       context.Context
+	claude    *ClaudeManager
+	skillsDir string
 }
 
 // NewApp creates a new App application struct
@@ -81,4 +85,64 @@ func (a *App) GetWorkingDir() string {
 // SetWorkingDir altera o diretório de trabalho da sessão.
 func (a *App) SetWorkingDir(dir string) {
 	a.claude.SetCwd(dir)
+}
+
+// SelectSkillsDirectory abre o diálogo nativo para selecionar pasta de skills.
+func (a *App) SelectSkillsDirectory() (string, error) {
+	dir, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{
+		Title: "Selecionar pasta de skills",
+	})
+	if err != nil {
+		return "", err
+	}
+	if dir != "" {
+		a.skillsDir = dir
+	}
+	return dir, nil
+}
+
+// ListSkillsFromDirectory retorna os nomes das subpastas (skills) no diretório.
+func (a *App) ListSkillsFromDirectory(dir string) ([]string, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	var skills []string
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		name := e.Name()
+		if strings.HasPrefix(name, ".") {
+			continue
+		}
+		if hasMDFiles(filepath.Join(dir, name)) {
+			skills = append(skills, name)
+		}
+	}
+	return skills, nil
+}
+
+// GetSkillsDir retorna o diretório de skills atualmente configurado.
+func (a *App) GetSkillsDir() string {
+	return a.skillsDir
+}
+
+// ClearSkillsDir reseta o diretório de skills (volta a usar skills do CLI).
+func (a *App) ClearSkillsDir() {
+	a.skillsDir = ""
+}
+
+// hasMDFiles verifica se um diretório contém ao menos um arquivo .md.
+func hasMDFiles(dir string) bool {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, e := range entries {
+		if !e.IsDir() && strings.HasSuffix(strings.ToLower(e.Name()), ".md") {
+			return true
+		}
+	}
+	return false
 }

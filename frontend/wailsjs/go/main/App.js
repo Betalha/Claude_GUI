@@ -6,6 +6,14 @@ export function CheckClaudeCLI() {
   return window['go']['main']['App']['CheckClaudeCLI']();
 }
 
+export function ClearSkillsDir() {
+  return window['go']['main']['App']['ClearSkillsDir']();
+}
+
+export function GetSkillsDir() {
+  return window['go']['main']['App']['GetSkillsDir']();
+}
+
 export function GetWorkingDir() {
   return window['go']['main']['App']['GetWorkingDir']();
 }
@@ -14,12 +22,20 @@ export function IsBusy() {
   return window['go']['main']['App']['IsBusy']();
 }
 
+export function ListSkillsFromDirectory(arg1) {
+  return window['go']['main']['App']['ListSkillsFromDirectory'](arg1);
+}
+
 export function NewConversation() {
   return window['go']['main']['App']['NewConversation']();
 }
 
 export function RunSkill(arg1) {
   return window['go']['main']['App']['RunSkill'](arg1);
+}
+
+export function SelectSkillsDirectory() {
+  return window['go']['main']['App']['SelectSkillsDirectory']();
 }
 
 export function SendMessage(arg1) {

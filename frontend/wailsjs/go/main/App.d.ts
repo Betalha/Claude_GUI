@@ -3,13 +3,21 @@
 
 export function CheckClaudeCLI():Promise<Record<string, any>>;
 
+export function ClearSkillsDir():Promise<void>;
+
+export function GetSkillsDir():Promise<string>;
+
 export function GetWorkingDir():Promise<string>;
 
 export function IsBusy():Promise<boolean>;
 
+export function ListSkillsFromDirectory(arg1:string):Promise<Array<string>>;
+
 export function NewConversation():Promise<void>;
 
 export function RunSkill(arg1:string):Promise<void>;
+
+export function SelectSkillsDirectory():Promise<string>;
 
 export function SendMessage(arg1:string):Promise<void>;
 

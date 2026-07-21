@@ -6,6 +6,10 @@ import {
   SetModel,
   NewConversation,
   CheckClaudeCLI,
+  SelectSkillsDirectory,
+  ListSkillsFromDirectory,
+  GetSkillsDir,
+  ClearSkillsDir,
 } from '../../wailsjs/go/main/App'
 import type {
   ChatMessage,
@@ -29,15 +33,20 @@ interface CliStatus {
 export function useClaude() {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [skills, setSkills] = useState<string[]>([])
+  const [skillsFromCLI, setSkillsFromCLI] = useState<string[]>([])
   const [usage, setUsage] = useState<UsageState | null>(null)
   const [rateLimit, setRateLimit] = useState<RateLimitState | null>(null)
   const [state, setState] = useState<BackendState>('idle')
   const [session, setSession] = useState<SessionInit | null>(null)
   const [model, setModelState] = useState<string>('opus')
   const [cliStatus, setCliStatus] = useState<CliStatus | null>(null)
+  const [skillsDir, setSkillsDir] = useState<string>('')
 
   // id da mensagem assistant em construção
   const activeAssistant = useRef<string | null>(null)
+
+  const skillsDirRef = useRef(skillsDir)
+  skillsDirRef.current = skillsDir
 
   const ensureAssistant = useCallback((): string => {
     if (activeAssistant.current) return activeAssistant.current
@@ -52,10 +61,19 @@ export function useClaude() {
 
   useEffect(() => {
     CheckClaudeCLI().then((s) => setCliStatus(s as CliStatus))
+    GetSkillsDir().then((d) => {
+      if (d) {
+        setSkillsDir(d)
+        ListSkillsFromDirectory(d).then((s) => {
+          if (s?.length) setSkills(s)
+        })
+      }
+    })
 
     EventsOn('claude:session_init', (p: SessionInit) => {
       setSession(p)
-      if (p.skills?.length) setSkills(p.skills)
+      setSkillsFromCLI(p.skills ?? [])
+      if (!skillsDirRef.current && p.skills?.length) setSkills(p.skills)
     })
 
     EventsOn('claude:chunk', (p: { text: string }) => {
@@ -204,9 +222,32 @@ export function useClaude() {
     setState('idle')
   }, [])
 
+  const selectSkillsDir = useCallback(async () => {
+    const dir = await SelectSkillsDirectory()
+    if (!dir) return
+    setSkillsDir(dir)
+    const list = await ListSkillsFromDirectory(dir)
+    if (list?.length) {
+      setSkills(list)
+    } else {
+      setSkills([])
+    }
+  }, [])
+
+  const clearSkillsDir = useCallback(() => {
+    ClearSkillsDir()
+    setSkillsDir('')
+    if (skillsFromCLI.length) {
+      setSkills(skillsFromCLI)
+    } else {
+      setSkills([])
+    }
+  }, [skillsFromCLI])
+
   return {
     messages,
     skills,
+    skillsDir,
     usage,
     rateLimit,
     state,
@@ -217,5 +258,7 @@ export function useClaude() {
     runSkill,
     changeModel,
     newConversation,
+    selectSkillsDir,
+    clearSkillsDir,
   }
 }
