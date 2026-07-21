@@ -10,7 +10,6 @@ import {
   ListSkillsFromDirectory,
   GetSkillsDir,
   ClearSkillsDir,
-  GetSkillContent,
 } from '../../wailsjs/go/main/App'
 import type {
   ChatMessage,
@@ -191,39 +190,22 @@ export function useClaude() {
   )
 
   const runSkill = useCallback(
-    async (name: string) => {
+    (name: string) => {
       if (state === 'running') return
-      if (skillsDir) {
-        const content = await GetSkillContent(name)
-        if (!content) return
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: nextId(),
-            role: 'user',
-            text: content,
-            tools: [],
-            isSkill: true,
-            skillName: name,
-          },
-        ])
-        SendMessage(content)
-      } else {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: nextId(),
-            role: 'user',
-            text: '/' + name,
-            tools: [],
-            isSkill: true,
-            skillName: name,
-          },
-        ])
-        RunSkill(name)
-      }
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: nextId(),
+          role: 'user',
+          text: '/' + name,
+          tools: [],
+          isSkill: true,
+          skillName: name,
+        },
+      ])
+      RunSkill(name)
     },
-    [state, skillsDir]
+    [state]
   )
 
   const changeModel = useCallback((m: string) => {

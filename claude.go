@@ -16,12 +16,13 @@ import (
 type ClaudeManager struct {
 	ctx context.Context
 
-	mu        sync.Mutex
-	cmd       *exec.Cmd
-	running   bool
-	sessionID string
-	model     string
-	cwd       string
+	mu              sync.Mutex
+	cmd             *exec.Cmd
+	running         bool
+	sessionID       string
+	model           string
+	cwd             string
+	skillsPluginDir string
 
 	// acumuladores da sessão
 	contextWindow int
@@ -67,6 +68,13 @@ func (m *ClaudeManager) SetCwd(cwd string) {
 	m.mu.Unlock()
 }
 
+// SetSkillsPluginDir define o diretório do plugin de skills (--plugin-dir).
+func (m *ClaudeManager) SetSkillsPluginDir(dir string) {
+	m.mu.Lock()
+	m.skillsPluginDir = dir
+	m.mu.Unlock()
+}
+
 // Reset zera a sessão (nova conversa).
 func (m *ClaudeManager) Reset() {
 	m.mu.Lock()
@@ -88,13 +96,14 @@ func (m *ClaudeManager) Send(prompt string) error {
 	model := m.model
 	sessionID := m.sessionID
 	cwd := m.cwd
+	skillsPluginDir := m.skillsPluginDir
 	m.mu.Unlock()
 
-	go m.runTurn(prompt, model, sessionID, cwd)
+	go m.runTurn(prompt, model, sessionID, cwd, skillsPluginDir)
 	return nil
 }
 
-func (m *ClaudeManager) runTurn(prompt, model, sessionID, cwd string) {
+func (m *ClaudeManager) runTurn(prompt, model, sessionID, cwd, skillsPluginDir string) {
 	defer func() {
 		m.mu.Lock()
 		m.running = false
@@ -113,6 +122,9 @@ func (m *ClaudeManager) runTurn(prompt, model, sessionID, cwd string) {
 	}
 	if sessionID != "" {
 		args = append(args, "--resume", sessionID)
+	}
+	if skillsPluginDir != "" {
+		args = append(args, "--plugin-dir", skillsPluginDir)
 	}
 
 	cmd, err := claudeCommand(args...)

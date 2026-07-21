@@ -26,3 +26,5 @@ export function SendMessage(arg1:string):Promise<void>;
 export function SetModel(arg1:string):Promise<void>;
 
 export function SetWorkingDir(arg1:string):Promise<void>;
+
+export function SetupSkillsPlugin(arg1:string):Promise<void>;

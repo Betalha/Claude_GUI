@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -98,6 +99,10 @@ func (a *App) SelectSkillsDirectory() (string, error) {
 	}
 	if dir != "" {
 		a.skillsDir = dir
+		if err := a.SetupSkillsPlugin(dir); err != nil {
+			return dir, fmt.Errorf("erro ao configurar plugin: %w", err)
+		}
+		a.claude.SetSkillsPluginDir(dir)
 	}
 	return dir, nil
 }
@@ -132,6 +137,7 @@ func (a *App) GetSkillsDir() string {
 // ClearSkillsDir reseta o diretório de skills (volta a usar skills do CLI).
 func (a *App) ClearSkillsDir() {
 	a.skillsDir = ""
+	a.claude.SetSkillsPluginDir("")
 }
 
 // GetSkillContent lê e retorna o conteúdo concatenado dos arquivos .md de uma skill.
@@ -173,4 +179,109 @@ func hasMDFiles(dir string) bool {
 		}
 	}
 	return false
+}
+
+// pluginConfig é a estrutura do .claude-plugin/plugin.json
+type pluginConfig struct {
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	Skills      []string `json:"skills"`
+}
+
+// SetupSkillsPlugin cria/atualiza a estrutura de plugin do Claude no diretório.
+func (a *App) SetupSkillsPlugin(dir string) error {
+	pluginDir := filepath.Join(dir, ".claude-plugin")
+	if err := os.MkdirAll(pluginDir, 0755); err != nil {
+		return err
+	}
+
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+
+	var skills []string
+	for _, e := range entries {
+		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+			continue
+		}
+		skillDir := filepath.Join(dir, e.Name())
+		if !hasMDFiles(skillDir) {
+			continue
+		}
+		ensureSkillMD(skillDir)
+		skills = append(skills, "./"+e.Name())
+	}
+
+	cfg := pluginConfig{
+		Name:        "nuevo-gui-skills",
+		Description: "Skills carregadas pelo Nuevo GUI",
+		Skills:      skills,
+	}
+	data, err := json.MarshalIndent(cfg, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(pluginDir, "plugin.json"), data, 0644); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// ensureSkillMD cria SKILL.md em um diretório se não existir.
+func ensureSkillMD(skillDir string) {
+	skillMDPath := filepath.Join(skillDir, "SKILL.md")
+	if _, err := os.Stat(skillMDPath); err == nil {
+		return // já existe
+	}
+
+	entries, err := os.ReadDir(skillDir)
+	if err != nil {
+		return
+	}
+
+	var parts []string
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(strings.ToLower(e.Name()), ".md") {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(skillDir, e.Name()))
+		if err != nil {
+			continue
+		}
+		parts = append(parts, string(data))
+	}
+	if len(parts) == 0 {
+		return
+	}
+
+	body := strings.Join(parts, "\n\n")
+	name := filepath.Base(skillDir)
+	desc := extractDescription(body, name)
+
+	skillMD := fmt.Sprintf("---\nname: %s\ndescription: >-\n  %s\n---\n\n%s\n", toKebabCase(name), desc, body)
+	os.WriteFile(skillMDPath, []byte(skillMD), 0644)
+}
+
+// extractDescription pega a primeira linha não-vazia do corpo como descrição.
+func extractDescription(body string, fallback string) string {
+	for _, line := range strings.Split(body, "\n") {
+		line = strings.TrimSpace(line)
+		if line != "" {
+			if len(line) > 200 {
+				line = line[:200]
+			}
+			return line
+		}
+	}
+	return "Skill: " + fallback
+}
+
+// toKebabCase converte um nome para kebab-case (lowercase + hífens).
+func toKebabCase(s string) string {
+	s = strings.ToLower(s)
+	s = strings.ReplaceAll(s, " ", "-")
+	s = strings.ReplaceAll(s, "_", "-")
+	return s
 }

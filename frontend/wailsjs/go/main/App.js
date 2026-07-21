@@ -53,3 +53,7 @@ export function SetModel(arg1) {
 export function SetWorkingDir(arg1) {
   return window['go']['main']['App']['SetWorkingDir'](arg1);
 }
+
+export function SetupSkillsPlugin(arg1) {
+  return window['go']['main']['App']['SetupSkillsPlugin'](arg1);
+}
