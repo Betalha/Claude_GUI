@@ -24,17 +24,198 @@ app apenas executa o binário `claude` que você já usa.
 
 ## Requisitos
 
-- **Claude CLI** instalado e autenticado (verifique com `claude --version`).
-- **Go** e **Node/npm**.
-- **Fedora / RHEL:** `gcc gtk3-devel webkit2gtk4.1-devel`
-  (outras distros: os equivalentes de GTK3 e WebKit2GTK).
-- **macOS:** Xcode Command Line Tools (`xcode-select --install`). Não precisa de
-  GTK/WebKit — o Wails usa o WKWebView nativo.
-- **Wails CLI:**
-  ```bash
-  go install github.com/wailsapp/wails/v2/cmd/wails@latest
-  export PATH="$PATH:$(go env GOPATH)/bin"
-  ```
+Em qualquer sistema são necessários: **Go 1.25+**, **Node.js 20+ / npm**,
+**Claude CLI** e o **Wails CLI** — no Linux também as bibliotecas GTK/WebKit
+(macOS/Windows usam a webview nativa do sistema).
+
+### Claude CLI
+
+O app não implementa autenticação: ele executa o binário `claude` já logado na
+máquina. Instale com o instalador nativo (recomendado — atualiza sozinho):
+
+```bash
+# macOS, Linux, WSL
+curl -fsSL https://claude.ai/install.sh | bash
+```
+
+```powershell
+# Windows PowerShell
+irm https://claude.ai/install.ps1 | iex
+```
+
+Alternativas: `brew install --cask claude-code` (macOS), `winget install
+Anthropic.ClaudeCode` (Windows), `npm install -g @anthropic-ai/claude-code`.
+Depois rode `claude` uma vez para fazer login e confirme com `claude --version`.
+Docs: <https://code.claude.com/docs/en/setup>.
+
+### Wails CLI
+
+```bash
+go install github.com/wailsapp/wails/v2/cmd/wails@latest
+export PATH="$PATH:$(go env GOPATH)/bin"   # coloque no ~/.bashrc / ~/.zshrc
+wails doctor                                # confirma que não falta nada
+```
+
+No Windows o equivalente é `$env:Path += ";$(go env GOPATH)\bin"`.
+
+---
+
+### Instalação completa por sistema operacional
+
+Cada bloco abaixo instala **tudo** o que é necessário (Go, Node.js, bibliotecas
+gráficas e o Wails CLI) de uma só vez.
+
+<details open>
+<summary><strong>Fedora 40+ / RHEL 9+</strong></summary>
+
+```bash
+# 1. Go, Node.js, GCC, pkg-config e GTK/WebKit
+sudo dnf install golang nodejs npm gcc pkgconf-pkg-config \
+                 gtk3-devel webkit2gtk4.1-devel
+
+# 2. Claude CLI
+curl -fsSL https://claude.ai/install.sh | bash
+
+# 3. Wails CLI
+go install github.com/wailsapp/wails/v2/cmd/wails@latest
+echo 'export PATH="$PATH:$(go env GOPATH)/bin"' >> ~/.bashrc
+export PATH="$PATH:$(go env GOPATH)/bin"
+wails doctor
+```
+</details>
+
+<details>
+<summary><strong>Debian 12+ / Ubuntu 22.04+</strong></summary>
+
+```bash
+# 1. Go, Node.js, build-essential, pkg-config e GTK/WebKit
+sudo apt update
+sudo apt install golang-go nodejs npm build-essential pkg-config \
+                 libgtk-3-dev libwebkit2gtk-4.1-dev
+
+# 2. Claude CLI
+curl -fsSL https://claude.ai/install.sh | bash
+
+# 3. Wails CLI
+go install github.com/wailsapp/wails/v2/cmd/wails@latest
+echo 'export PATH="$PATH:$(go env GOPATH)/bin"' >> ~/.bashrc
+export PATH="$PATH:$(go env GOPATH)/bin"
+wails doctor
+```
+
+> Em versões mais antigas (Ubuntu < 22.04 / Debian < 12) instale
+> `libwebkit2gtk-4.0-dev` em vez de `-4.1-dev` e **remova a tag `webkit2_41`**
+> dos comandos de build (edite `TAGS` no `run.sh`).
+</details>
+
+<details>
+<summary><strong>Arch Linux / Manjaro</strong></summary>
+
+```bash
+# 1. Go, Node.js, base-devel e GTK/WebKit
+sudo pacman -S go nodejs npm base-devel gtk3 webkit2gtk-4.1
+
+# 2. Claude CLI
+curl -fsSL https://claude.ai/install.sh | bash
+
+# 3. Wails CLI
+go install github.com/wailsapp/wails/v2/cmd/wails@latest
+echo 'export PATH="$PATH:$(go env GOPATH)/bin"' >> ~/.bashrc
+export PATH="$PATH:$(go env GOPATH)/bin"
+wails doctor
+```
+</details>
+
+<details>
+<summary><strong>openSUSE Tumbleweed / Leap 15.6+</strong></summary>
+
+```bash
+# 1. Go, Node.js, GCC, pkg-config e GTK/WebKit
+sudo zypper install go nodejs npm gcc pkg-config \
+                    gtk3-devel webkit2gtk3-devel
+
+# 2. Claude CLI
+curl -fsSL https://claude.ai/install.sh | bash
+
+# 3. Wails CLI
+go install github.com/wailsapp/wails/v2/cmd/wails@latest
+echo 'export PATH="$PATH:$(go env GOPATH)/bin"' >> ~/.bashrc
+export PATH="$PATH:$(go env GOPATH)/bin"
+wails doctor
+```
+</details>
+
+<details>
+<summary><strong>Alpine Linux 3.20+</strong></summary>
+
+```bash
+# 1. Go, Node.js, build-base, pkgconf e GTK/WebKit
+sudo apk add go nodejs npm build-base pkgconf \
+             gtk+3.0-dev webkit2gtk-4.1-dev
+
+# 2. Claude CLI
+curl -fsSL https://claude.ai/install.sh | bash
+
+# 3. Wails CLI
+go install github.com/wailsapp/wails/v2/cmd/wails@latest
+echo 'export PATH="$PATH:$(go env GOPATH)/bin"' >> ~/.bashrc
+export PATH="$PATH:$(go env GOPATH)/bin"
+wails doctor
+```
+
+> No Alpine pode ser necessário instalar `gcompat` ou `libstdc++` se houver
+> erro de linking no Wails.
+</details>
+
+<details>
+<summary><strong>macOS (Intel / Apple Silicon)</strong></summary>
+
+```bash
+# 1. Command Line Tools (compilador + SDK)
+xcode-select --install
+
+# 2. Homebrew + Go + Node.js
+brew install go node
+
+# 3. Claude CLI
+curl -fsSL https://claude.ai/install.sh | bash
+
+# 4. Wails CLI
+go install github.com/wailsapp/wails/v2/cmd/wails@latest
+echo 'export PATH="$PATH:$(go env GOPATH)/bin"' >> ~/.zshrc
+export PATH="$PATH:$(go env GOPATH)/bin"
+wails doctor
+```
+
+Nada de GTK/WebKit: o Wails usa o WKWebView do sistema. Requer macOS 10.13+.
+</details>
+
+<details>
+<summary><strong>Windows 10 / 11</strong> (não testado neste projeto)</summary>
+
+No Windows o `run.sh` não funciona (é bash). Use os comandos abaixo no
+**PowerShell**:
+
+```powershell
+# 1. Go, Node.js e WebView2 via winget
+winget install GoLang.Go OpenJS.NodeJS Microsoft.EdgeWebView2Runtime
+
+# 2. Claude CLI
+irm https://claude.ai/install.ps1 | iex
+
+# 3. Wails CLI
+go install github.com/wailsapp/wails/v2/cmd/wails@latest
+$env:Path += ";$(go env GOPATH)\bin"
+wails doctor
+```
+
+> O WebView2 Runtime já vem instalado no Windows 11. No Windows 10 talvez
+> precise reiniciar após a instalação.
+>
+> Para persistir o PATH do Go: **Configurações → Sistema → Sobre →
+> Configurações avançadas do sistema → Variáveis de Ambiente** e adicione
+> `%USERPROFILE%\go\bin` ao PATH do usuário.
+</details>
 
 ## Como rodar
 
