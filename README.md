@@ -360,11 +360,28 @@ claude --version    # confirme que responde
 > Prefira o instalador nativo ao `npm install -g`: ele é autocontido e dispensa
 > ter Node.js na máquina.
 
-**2. WebView2** — já vem no Windows 11; no Windows 10 pode faltar:
+**2. WebView2** — já vem no Windows 11; no Windows 10 pode faltar. Confira antes
+de instalar qualquer coisa (se imprimir uma versão, pule este passo):
 
 ```powershell
-winget install Microsoft.EdgeWebView2Runtime
+(Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -EA 0).pv
 ```
+
+Se faltar, instale pelo bootstrapper oficial, num PowerShell **como
+Administrador**:
+
+```powershell
+$exe = "$env:TEMP\MicrosoftEdgeWebview2Setup.exe"
+Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $exe -UseBasicParsing
+Start-Process -FilePath $exe -ArgumentList '/silent','/install' -Wait
+```
+
+> **Não use `winget install Microsoft.EdgeWebView2Runtime`** — ele fica carregando
+> para sempre. O pacote é justamente esse bootstrapper, que baixa ~150 MB num
+> processo filho destacado; o winget espera essa árvore terminar sem repassar
+> progresso nenhum, e a barra fica idêntica a um travamento. Quem clonou o
+> repositório pode rodar `.\run.ps1 webview2`, que faz exatamente o que está
+> acima.
 
 **3. Baixe** o `nuevo_gui.exe` da página de **Releases** do repositório.
 
@@ -383,7 +400,8 @@ o `.exe` não é assinado. Clique em **"Mais informações" → "Executar assim 
 | Sintoma | Causa provável |
 | --- | --- |
 | Faixa vermelha "Claude CLI não encontrado no PATH" | O `claude` não está instalado, ou está fora dos caminhos que `claudebin_windows.go` varre. Teste `claude --version` no PowerShell. |
-| Janela abre em branco, ou não abre | WebView2 ausente (passo 2). |
+| Janela abre em branco, ou não abre | WebView2 ausente — confira com o comando de registro do passo 2. |
+| `winget install ...EdgeWebView2Runtime` fica carregando para sempre | Esperado: ele não mostra o progresso do download de ~150 MB. Use o bootstrapper do passo 2. |
 | Respostas dizem "Not logged in" | Rode `claude` uma vez no PowerShell para autenticar. |
 | Um console preto pisca a cada mensagem | O `CREATE_NO_WINDOW` não pegou — é bug, por favor reporte. |
 
@@ -392,8 +410,8 @@ o `.exe` não é assinado. Clique em **"Mais informações" → "Executar assim 
 Só é necessário se você for editar o código na máquina Windows:
 
 ```powershell
-# 1. Go, Node.js e WebView2 via winget
-winget install GoLang.Go OpenJS.NodeJS Microsoft.EdgeWebView2Runtime
+# 1. Go e Node.js via winget (o WebView2 fica de fora — veja o passo 2 acima)
+winget install GoLang.Go OpenJS.NodeJS
 
 # 2. Claude CLI
 irm https://claude.ai/install.ps1 | iex
@@ -418,7 +436,12 @@ toolchain — serve para executar um `.exe` baixado, desde que ele esteja em
 > `powershell -ExecutionPolicy Bypass -File .\run.ps1 build`
 
 > O WebView2 Runtime já vem instalado no Windows 11. No Windows 10 talvez precise
-> reiniciar após a instalação.
+> reiniciar após a instalação. Instale com `.\run.ps1 webview2` — o comando
+> detecta se já existe (inclusive instalação por usuário) e só baixa se faltar.
+> Se ainda assim quiser usar o winget, as flags abaixo evitam o travamento no
+> prompt de aceite das fontes:
+> `winget install --id Microsoft.EdgeWebView2Runtime -e --silent --accept-source-agreements --accept-package-agreements --disable-interactivity`
+> (e `winget source reset --force` se a fonte estiver emperrada).
 >
 > Para persistir o PATH do Go: **Configurações → Sistema → Sobre → Configurações
 > avançadas do sistema → Variáveis de Ambiente** e adicione `%USERPROFILE%\go\bin`
