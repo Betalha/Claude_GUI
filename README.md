@@ -38,7 +38,8 @@ mesmo e detecta o transporte em runtime.
 
 | Seu caso | Vá para |
 | --- | --- |
-| Windows | [Docker](#docker) (recomendado) ou [Windows nativo](#windows-10--11) |
+| Windows, só quero usar | [Baixar o `.exe` e rodar](#só-rodar-sem-instalar-toolchain) |
+| Windows, quero isolar o Claude | [Docker](#docker) |
 | Linux / macOS, quer a janela nativa | [Modo desktop](#modo-desktop) |
 | Quer isolar o Claude do resto do disco | [Docker](#docker) |
 | Só quer o `.exe` do Windows | [Gerar binários via Docker](#gerar-binários-via-docker) |
@@ -339,11 +340,56 @@ wails build                    # macOS  — produção (build/bin/nuevo_gui.app)
 
 **O `run.sh` não funciona no Windows** — é bash. Se você o abrir pelo Git Bash, a
 janela fecha na hora, porque o script morre no primeiro comando ausente antes de
-conseguir imprimir qualquer coisa. Use `run.ps1` (PowerShell) ou o
-[Docker](#docker).
+conseguir imprimir qualquer coisa. Use o `.exe` pronto, o `run.ps1` (PowerShell)
+ou o [Docker](#docker).
 
-O caminho mais simples é o Docker: não precisa de Go, Node, Wails nem WebView2.
-Para o app **nativo**:
+#### Só rodar (sem instalar toolchain)
+
+O `.exe` é **autocontido** — o frontend inteiro está embutido nele
+(`//go:embed all:frontend/dist`, em `assets.go`). Não precisa de Go, Node nem
+Wails, e nem de clonar o repositório.
+
+**1. Claude CLI** — obrigatório: o app não faz login, ele executa o `claude`.
+
+```powershell
+irm https://claude.ai/install.ps1 | iex
+claude              # faça o login uma vez
+claude --version    # confirme que responde
+```
+
+> Prefira o instalador nativo ao `npm install -g`: ele é autocontido e dispensa
+> ter Node.js na máquina.
+
+**2. WebView2** — já vem no Windows 11; no Windows 10 pode faltar:
+
+```powershell
+winget install Microsoft.EdgeWebView2Runtime
+```
+
+**3. Baixe** o `nuevo_gui.exe` da página de **Releases** do repositório.
+
+**4. Libere no SmartScreen.** Na primeira execução o Windows vai bloquear, porque
+o `.exe` não é assinado. Clique em **"Mais informações" → "Executar assim mesmo"**.
+É o mesmo que o Gatekeeper faz no macOS — não é sinal de problema.
+
+**5. Rode** — duplo clique, ou pelo PowerShell se quiser ver os logs:
+
+```powershell
+.\nuevo_gui.exe
+```
+
+#### Se algo der errado
+
+| Sintoma | Causa provável |
+| --- | --- |
+| Faixa vermelha "Claude CLI não encontrado no PATH" | O `claude` não está instalado, ou está fora dos caminhos que `claudebin_windows.go` varre. Teste `claude --version` no PowerShell. |
+| Janela abre em branco, ou não abre | WebView2 ausente (passo 2). |
+| Respostas dizem "Not logged in" | Rode `claude` uma vez no PowerShell para autenticar. |
+| Um console preto pisca a cada mensagem | O `CREATE_NO_WINDOW` não pegou — é bug, por favor reporte. |
+
+#### Compilar no Windows
+
+Só é necessário se você for editar o código na máquina Windows:
 
 ```powershell
 # 1. Go, Node.js e WebView2 via winget
@@ -363,7 +409,13 @@ $env:Path += ";$(go env GOPATH)\bin"
 
 `.\run.ps1 dev` roda com hot reload e `.\run.ps1 nsis` gera o instalador. O
 script valida Go/Node/Wails/WebView2 antes de compilar e **mantém a janela aberta
-em caso de erro**, em vez de fechar sem mensagem.
+em caso de erro**, em vez de fechar sem mensagem. O modo `run` não exige
+toolchain — serve para executar um `.exe` baixado, desde que ele esteja em
+`build\bin\`.
+
+> Se o PowerShell recusar o script com *"a execução de scripts foi desabilitada
+> neste sistema"*, rode uma vez:
+> `powershell -ExecutionPolicy Bypass -File .\run.ps1 build`
 
 > O WebView2 Runtime já vem instalado no Windows 11. No Windows 10 talvez precise
 > reiniciar após a instalação.

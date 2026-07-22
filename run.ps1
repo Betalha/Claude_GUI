@@ -34,20 +34,24 @@ function Test-Tool($name, $hint) {
 # ---- preflight ----
 # Falhar aqui, com mensagem, em vez de morrer no meio do build.
 
-Test-Tool 'go'   'Instale com: winget install GoLang.Go (e reabra o terminal)'
-Test-Tool 'node' 'Instale com: winget install OpenJS.NodeJS (e reabra o terminal)'
+# Toolchain só é exigido para compilar. Rodar um .exe já pronto não precisa de
+# Go, Node nem Wails — é o caso de quem baixou o binário de uma release.
+if ($Command -ne 'run') {
+  Test-Tool 'go'   'Instale com: winget install GoLang.Go (e reabra o terminal)'
+  Test-Tool 'node' 'Instale com: winget install OpenJS.NodeJS (e reabra o terminal)'
 
-# O wails costuma ficar em %USERPROFILE%\go\bin, que não entra no PATH sozinho.
-$goBin = Join-Path (& go env GOPATH) 'bin'
-if ($env:Path -notlike "*$goBin*") { $env:Path = "$env:Path;$goBin" }
+  # O wails costuma ficar em %USERPROFILE%\go\bin, que não entra no PATH sozinho.
+  $goBin = Join-Path (& go env GOPATH) 'bin'
+  if ($env:Path -notlike "*$goBin*") { $env:Path = "$env:Path;$goBin" }
 
-Test-Tool 'wails' @'
+  Test-Tool 'wails' @'
 Instale com:
     go install github.com/wailsapp/wails/v2/cmd/wails@latest
   E adicione ao PATH permanentemente:
     Configurações -> Sistema -> Sobre -> Configurações avançadas do sistema
     -> Variáveis de Ambiente -> Path do usuário -> %USERPROFILE%\go\bin
 '@
+}
 
 if (-not (Get-Command claude -ErrorAction SilentlyContinue)) {
   Write-Host 'aviso: Claude CLI não encontrado no PATH.' -ForegroundColor Yellow
@@ -69,15 +73,18 @@ if (-not $webview2) {
 $app = '.\build\bin\nuevo_gui.exe'
 
 switch ($Command) {
-  'dev'   { & wails dev }
-  'build' { & wails build }
-  'nsis'  { & wails build -nsis }
+  'dev'   { & wails dev;         $ran = "wails dev" }
+  'build' { & wails build;       $ran = "wails build" }
+  'nsis'  { & wails build -nsis; $ran = "wails build -nsis" }
   'run'   {
     if (-not (Test-Path $app)) {
-      throw "binário não encontrado em $app — rode '.\run.ps1 build' antes"
+      throw "binário não encontrado em $app`n" +
+            "  -> compile com '.\run.ps1 build', ou baixe o nuevo_gui.exe da" +
+            " página de Releases e coloque em build\bin\"
     }
     & $app
+    $ran = $app
   }
 }
 
-if ($LASTEXITCODE -ne 0) { throw "'wails $Command' falhou com código $LASTEXITCODE" }
+if ($LASTEXITCODE -ne 0) { throw "'$ran' falhou com código $LASTEXITCODE" }
