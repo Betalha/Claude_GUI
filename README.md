@@ -22,11 +22,23 @@ app apenas executa o binário `claude` que você já usa.
 - **Tema claro/escuro** com persistência.
 - **Nova conversa** a qualquer momento (reinicia a sessão).
 
+## Dois modos de execução
+
+| Modo | Como roda | Quando usar |
+| --- | --- | --- |
+| **Desktop** (padrão) | Janela nativa Wails | Linux e macOS, com o toolchain instalado |
+| **Servidor** | Backend headless + UI no navegador | **Docker** — não exige Go/Node/Wails/WebView2 no host |
+
+O modo é escolhido em tempo de compilação (build tag `server`); o frontend é o
+mesmo e detecta o transporte em runtime. **No Windows, o caminho recomendado é o
+Docker** — veja [Docker](#docker).
+
 ## Requisitos
 
-Em qualquer sistema são necessários: **Go 1.25+**, **Node.js 20+ / npm**,
-**Claude CLI** e o **Wails CLI** — no Linux também as bibliotecas GTK/WebKit
-(macOS/Windows usam a webview nativa do sistema).
+Só para o **modo desktop**: **Go 1.25+**, **Node.js 20+ / npm**, **Claude CLI** e
+o **Wails CLI** — no Linux também as bibliotecas GTK/WebKit (macOS/Windows usam a
+webview nativa do sistema). Com Docker, nada disso é necessário no host além do
+próprio Docker.
 
 ### Claude CLI
 
@@ -191,10 +203,14 @@ Nada de GTK/WebKit: o Wails usa o WKWebView do sistema. Requer macOS 10.13+.
 </details>
 
 <details>
-<summary><strong>Windows 10 / 11</strong> (não testado neste projeto)</summary>
+<summary><strong>Windows 10 / 11</strong></summary>
 
-No Windows o `run.sh` não funciona (é bash). Use os comandos abaixo no
-**PowerShell**:
+**O `run.sh` não funciona no Windows** — é bash. Se você o abrir pelo Git Bash,
+a janela fecha na hora, porque o script morre no primeiro comando ausente antes
+de conseguir imprimir qualquer coisa. Use `run.ps1` (PowerShell) ou o Docker.
+
+O caminho mais simples é o [Docker](#docker): não precisa de Go, Node, Wails nem
+WebView2. Para o app **nativo**:
 
 ```powershell
 # 1. Go, Node.js e WebView2 via winget
@@ -206,8 +222,22 @@ irm https://claude.ai/install.ps1 | iex
 # 3. Wails CLI
 go install github.com/wailsapp/wails/v2/cmd/wails@latest
 $env:Path += ";$(go env GOPATH)\bin"
-wails doctor
+
+# 4. Compilar e rodar (o script confere as dependências antes)
+.\run.ps1 build
+.\run.ps1
 ```
+
+`.\run.ps1 dev` roda com hot reload e `.\run.ps1 nsis` gera o instalador. O
+script valida Go/Node/Wails/WebView2 antes de compilar e **mantém a janela
+aberta em caso de erro**, em vez de fechar sem mensagem.
+
+> **Estado de verificação:** o suporte a Windows — busca do binário `claude` nos
+> caminhos do sistema, execução de `claude.cmd` via `cmd.exe`, supressão do
+> console (`CREATE_NO_WINDOW`) e o próprio `run.ps1` — foi escrito e compilado
+> cruzado, mas **nunca executado numa máquina Windows real**. O `.exe` gerado é
+> um PE32+ GUI válido, o que não é o mesmo que ter rodado. Se algo falhar, comece
+> por `claudebin_windows.go`.
 
 > O WebView2 Runtime já vem instalado no Windows 11. No Windows 10 talvez
 > precise reiniciar após a instalação.
@@ -215,12 +245,103 @@ wails doctor
 > Para persistir o PATH do Go: **Configurações → Sistema → Sobre →
 > Configurações avançadas do sistema → Variáveis de Ambiente** e adicione
 > `%USERPROFILE%\go\bin` ao PATH do usuário.
+
+Você também pode gerar o `.exe` **sem toolchain nenhum no Windows**, a partir de
+outra máquina — veja [gerar o `.exe` via Docker](#gerar-binários-via-docker).
 </details>
 
-## Como rodar
+## Docker
+
+Uma webview nativa não atravessa a fronteira de um container, então no Docker o
+app roda em **modo servidor**: o mesmo backend Go serve o frontend por HTTP e
+transmite os eventos por SSE. A UI abre no navegador do host.
+
+```bash
+docker compose up --build
+```
+
+Depois abra <http://localhost:8080>. No **Linux e no macOS** não é preciso
+configurar nada. No **Windows**, copie `.env.example` para `.env` e defina
+`CLAUDE_HOME` — veja abaixo.
+
+### Autenticação
+
+O app continua não implementando login: o container reaproveita a sessão do
+Claude Code **já autenticada na sua máquina**, via bind-mount da pasta `.claude`.
+
+O padrão `${HOME}/.claude` resolve sozinho no Linux/macOS. No Windows não existe
+`$HOME`, então defina o caminho **literal** no `.env`:
+
+```bash
+CLAUDE_HOME=C:/Users/SEU_USUARIO/.claude
+```
+
+> Não use `~` nem `${USERPROFILE}` no `.env`: valores dentro desse arquivo não
+> passam por expansão de variável e o mount viraria o caminho literal `${USERPROFILE}/.claude`.
+
+Se o primeiro turno responder **"Not logged in · Please run /login"**, o mount não
+chegou nas credenciais. Faça o login uma vez dentro do container:
+
+```bash
+docker compose exec nuevo-gui claude
+```
+
+### Volumes
+
+| Variável | Monta em | Para quê |
+| --- | --- | --- |
+| `CLAUDE_HOME` | `/home/claude/.claude` | credenciais e configurações (padrão `~/.claude`) |
+| `WORKSPACE` | `/workspace` | onde o Claude lê/escreve arquivos (padrão `./workspace`) |
+| `SKILLS_DIR` | `/skills` | pasta de skills (padrão `./workspace/skills`) |
+
+O Claude só enxerga o que está montado — o resto do seu disco fica fora de
+alcance, o que é uma vantagem em relação ao app nativo.
+
+### Notas
+
+- **A porta é publicada só em `127.0.0.1`.** O app roda o CLI com
+  `--permission-mode bypassPermissions`, então quem alcança a porta manda comandos
+  com acesso total ao filesystem do container. Para expor na rede, defina
+  `NUEVO_TOKEN` no `.env` e acesse com `?token=<valor>`.
+- **SELinux (Fedora/RHEL):** o compose já usa `security_opt: label=disable`. Sem
+  isso o mount de `~/.claude` é bloqueado e o Claude reporta "Not logged in". A
+  alternativa (sufixo `:z`) reetiquetaria a sua `~/.claude` e afetaria o Claude
+  Code que roda fora do container. No Docker Desktop a opção é ignorada.
+- **Linux:** faça o UID casar com o seu para o mount continuar gravável —
+  `echo "UID=$(id -u)" >> .env && echo "GID=$(id -g)" >> .env`.
+- Hooks configurados no seu `settings.json` do host apontando para binários que
+  não existem no container (ex.: `rtk`) falham silenciosamente, sem interromper
+  a execução.
+- **Recarregar a aba não interrompe o turno** — o backend continua rodando e a UI
+  recupera o estado de "ocupado" ao carregar (`/api/status`). O que já tinha sido
+  transmitido em streaming, porém, não volta: a conversa em si segue viva, mas a
+  tela recomeça vazia.
+
+> **Estado de verificação:** as imagens foram exercitadas com `podman build` e
+> `podman run` passando os mesmos mounts e flags à mão — turno completo, SSE,
+> seleção de pasta de skills e geração do `.exe`. O `docker-compose.yml` em si
+> **não** chegou a ser executado (não há Docker na máquina onde isso foi
+> desenvolvido). Se algo falhar, é o candidato mais provável.
+
+### Gerar binários via Docker
+
+Compila sem toolchain no host — útil para produzir o `.exe` do Windows a partir
+do Linux/macOS:
+
+```bash
+docker compose --profile build run --rm build
+```
+
+Saída em `build/bin/`: `nuevo_gui.exe` (desktop Windows, com ícone e manifest) e
+`nuevo-gui-server` (modo servidor Linux). O CLI do Wails não faz
+cross-compilation, mas o backend Windows do Wails v2 é Go puro, então um
+`go build` com `GOOS=windows` basta.
+
+## Como rodar (desktop)
 
 O helper `run.sh` detecta o sistema e aplica as opções certas — no Linux a build
-tag `webkit2_41` (padrão do Fedora atual), no macOS nenhuma tag:
+tag `webkit2_41` (padrão do Fedora atual), no macOS nenhuma tag. **No Windows use
+`run.ps1`**:
 
 ```bash
 ./run.sh dev     # desenvolvimento com hot reload
@@ -256,19 +377,29 @@ wails build                    # macOS  — produção (build/bin/nuevo_gui.app)
 
 ```
 nuevo_gui/
-├── main.go                 # ponto de entrada Wails (janela, bind do App)
+├── main_desktop.go         # entrypoint Wails (tag !server) — janela e bind do App
+├── main_server.go          # entrypoint HTTP (tag server) — rotas /api/*
+├── sse.go                  # hub de Server-Sent Events (tag server)
+├── assets.go               # embed do frontend/dist, comum aos dois modos
 ├── app.go                  # bindings expostos ao frontend
 ├── claude.go               # gerencia o subprocesso `claude` e faz parse do JSONL
 ├── types.go                # structs do protocolo stream-json + payloads de eventos
 ├── claudebin.go            # localiza o binário 'claude' e amplia o PATH do subprocesso
-├── run.sh                  # helper dev/build/run (detecta Linux/macOS)
+├── claudebin_unix.go       #   └─ caminhos e execução no Linux/macOS
+├── claudebin_windows.go    #   └─ caminhos, .cmd/.bat e supressão do console no Windows
+├── main_test.go            # testes do parser JSONL e dos helpers de skills
+├── run.sh / run.ps1        # helpers dev/build/run (Linux+macOS / Windows)
+├── Dockerfile              # imagem do modo servidor
+├── Dockerfile.build        # container que gera o .exe do Windows
 └── frontend/
     └── src/
         ├── App.tsx              # layout raiz
+        ├── lib/bridge.ts        # escolhe o transporte: Wails ou HTTP+SSE
         ├── hooks/
-        │   ├── useClaude.ts     # assina eventos Wails → estado do chat
+        │   ├── useClaude.ts     # assina eventos → estado do chat
         │   └── useTheme.ts      # tema claro/escuro
         ├── components/
+        │   ├── FolderPicker.tsx # seletor de pastas server-side
         │   ├── TopBar.tsx       # barra superior (contexto, modelo, custo, 5h, tema)
         │   ├── ContextBar.tsx   # barra de % da janela de contexto
         │   ├── RateLimitBadge.tsx # status/countdown do limite de 5h
@@ -312,6 +443,11 @@ evento e emite para o frontend via Wails Events:
 A continuidade da conversa é mantida com `--resume <sessionId>` (o `sessionId`
 é capturado no evento `system/init`).
 
+No **modo servidor** os mesmos eventos saem como SSE nomeados em `/api/events`, e
+os bindings viram rotas `/api/*`. O `frontend/src/lib/bridge.ts` detecta em qual
+dos dois está rodando (`window.go` existe?) e escolhe o transporte — por isso o
+frontend é idêntico nos dois modos.
+
 ## Notas técnicas
 
 - **% de contexto:** precisa — derivada do `contextWindow` do `modelUsage`
@@ -325,11 +461,48 @@ A continuidade da conversa é mantida com `--resume <sessionId>` (o `sessionId`
 
 ## Build para outras plataformas
 
-O Wails suporta Windows e macOS. Nessas plataformas a tag `webkit2_41` não é
-necessária (é específica do Linux/GTK):
+A tag `webkit2_41` é específica do Linux/GTK — no Windows e no macOS não se usa
+nenhuma tag:
 
 ```bash
-wails build                     # na respectiva plataforma
-wails build -platform windows/amd64
+wails build                        # na respectiva plataforma
 wails build -platform darwin/universal
 ```
+
+Para o Windows a partir do Linux/macOS, use o container de build
+(`docker compose --profile build run --rm build`): o CLI do Wails não suporta
+cross-compilation, mas o container contorna isso com `go build` direto, já que o
+backend Windows do Wails v2 não usa cgo.
+
+### Modo servidor sem Docker
+
+```bash
+cd frontend && npm run build && cd ..
+go build -tags server -o nuevo-gui-server .
+./nuevo-gui-server                      # abre em http://127.0.0.1:8080
+```
+
+| Variável | Padrão | Para quê |
+| --- | --- | --- |
+| `NUEVO_ADDR` | `127.0.0.1:8080` | endereço de bind |
+| `NUEVO_CWD` | home do usuário | diretório de trabalho inicial da sessão |
+| `NUEVO_TOKEN` | vazio | se definido, exige `?token=<valor>` na URL |
+
+> O bind padrão é **só loopback** de propósito: o app roda o CLI com
+> `--permission-mode bypassPermissions`, então abrir a porta na rede entrega o
+> filesystem a quem a alcançar. Para expor de fato (`NUEVO_ADDR=:8080`), defina
+> também `NUEVO_TOKEN`. No container o `NUEVO_ADDR=:8080` é obrigatório — é o
+> port-publish do Docker que restringe o acesso à loopback do host.
+
+## Testes
+
+```bash
+go test ./...
+```
+
+Cobrem as partes puras: o parse do JSONL em `handleLine` (todos os tipos de
+evento, incluindo a regra de escolher a entrada de `modelUsage` com maior
+atividade em vez da de maior janela) e os helpers de skills — `BrowseDirectory`,
+`UseSkillsDirectory`, `toKebabCase` e `extractDescription`. Não sobem processo do
+CLI nem rede: o `Emitter` injetável (`claude.go`) permite capturar os eventos
+direto.

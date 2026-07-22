@@ -1,0 +1,16 @@
+# configuração local do Docker (contém caminhos da máquina)
+.env
+
+# conteúdo da pasta de trabalho montada no container — o diretório em si é
+# versionado (via .gitkeep) para o bind-mount não ser criado como root
+/workspace/*
+!/workspace/.gitkeep
+
+# recursos temporários do Windows, gerados durante o build
+rsrc_windows_*.syso
+
+# binários
+/build/bin/
+/nuevo_gui
+/nuevo-gui-server
+*.exe

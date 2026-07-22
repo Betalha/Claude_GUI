@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { TopBar } from '@/components/TopBar'
 import { SkillSidebar } from '@/components/SkillSidebar'
+import { FolderPicker } from '@/components/FolderPicker'
 import { ChatView } from '@/components/ChatView'
 import { MessageInput } from '@/components/MessageInput'
 import { useClaude } from '@/hooks/useClaude'
@@ -9,6 +11,7 @@ import { useTheme } from '@/hooks/useTheme'
 
 function App() {
   const { theme, toggle } = useTheme()
+  const [pickerOpen, setPickerOpen] = useState(false)
   const {
     messages,
     skills,
@@ -54,7 +57,7 @@ function App() {
             skillsDir={skillsDir}
             onRunSkill={runSkill}
             onNewConversation={newConversation}
-            onSelectDirectory={selectSkillsDir}
+            onSelectDirectory={() => setPickerOpen(true)}
             onClearDirectory={clearSkillsDir}
             disabled={busy}
           />
@@ -64,6 +67,12 @@ function App() {
             <MessageInput onSend={send} busy={busy} />
           </main>
         </div>
+
+        <FolderPicker
+          open={pickerOpen}
+          onClose={() => setPickerOpen(false)}
+          onSelect={selectSkillsDir}
+        />
       </div>
     </TooltipProvider>
   )

@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { EventsOn, EventsOff } from '../../wailsjs/runtime/runtime'
 import {
+  EventsOn,
+  EventsOff,
   SendMessage,
   RunSkill,
   SetModel,
   NewConversation,
   CheckClaudeCLI,
-  SelectSkillsDirectory,
+  GetStatus,
+  UseSkillsDirectory,
   ListSkillsFromDirectory,
   GetSkillsDir,
   ClearSkillsDir,
-} from '../../wailsjs/go/main/App'
+} from '@/lib/bridge'
 import type {
   ChatMessage,
   UsageState,
@@ -61,6 +63,11 @@ export function useClaude() {
 
   useEffect(() => {
     CheckClaudeCLI().then((s) => setCliStatus(s as CliStatus))
+    // Recarregar a página não interrompe o turno em andamento: recupera o estado
+    // de ocupado para o envio seguinte não ser recusado sem explicação.
+    GetStatus().then((s) => {
+      if (s.busy) setState('running')
+    })
     GetSkillsDir().then((d) => {
       if (d) {
         setSkillsDir(d)
@@ -222,16 +229,13 @@ export function useClaude() {
     setState('idle')
   }, [])
 
-  const selectSkillsDir = useCallback(async () => {
-    const dir = await SelectSkillsDirectory()
+  // Adota o diretório escolhido no seletor de pastas. O backend monta a
+  // estrutura de plugin e devolve as skills já encontradas.
+  const selectSkillsDir = useCallback(async (dir: string) => {
     if (!dir) return
+    const list = await UseSkillsDirectory(dir)
     setSkillsDir(dir)
-    const list = await ListSkillsFromDirectory(dir)
-    if (list?.length) {
-      setSkills(list)
-    } else {
-      setSkills([])
-    }
+    setSkills(list ?? [])
   }, [])
 
   const clearSkillsDir = useCallback(() => {

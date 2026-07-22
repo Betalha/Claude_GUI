@@ -2,19 +2,20 @@ package main
 
 import (
 	"bufio"
-	"context"
 	"encoding/json"
 	"fmt"
 	"os/exec"
 	"sync"
-
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
+
+// Emitter entrega um evento ao frontend. O entrypoint decide o transporte:
+// eventos do Wails no desktop, SSE no modo servidor.
+type Emitter func(event string, data any)
 
 // ClaudeManager gerencia um subprocesso do Claude CLI por turno, mantendo a
 // continuidade da conversa via session_id (--resume).
 type ClaudeManager struct {
-	ctx context.Context
+	emitFn Emitter
 
 	mu              sync.Mutex
 	cmd             *exec.Cmd
@@ -37,13 +38,19 @@ func NewClaudeManager() *ClaudeManager {
 	}
 }
 
-func (m *ClaudeManager) setContext(ctx context.Context) {
-	m.ctx = ctx
+// SetEmitter define como os eventos chegam ao frontend.
+func (m *ClaudeManager) SetEmitter(e Emitter) {
+	m.mu.Lock()
+	m.emitFn = e
+	m.mu.Unlock()
 }
 
 func (m *ClaudeManager) emit(event string, data any) {
-	if m.ctx != nil {
-		runtime.EventsEmit(m.ctx, event, data)
+	m.mu.Lock()
+	fn := m.emitFn
+	m.mu.Unlock()
+	if fn != nil {
+		fn(event, data)
 	}
 }
 

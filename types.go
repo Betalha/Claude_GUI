@@ -12,13 +12,13 @@ type Usage struct {
 
 // ModelUsageEntry traz limites do modelo (janela de contexto etc).
 type ModelUsageEntry struct {
-	InputTokens             int     `json:"inputTokens"`
-	OutputTokens            int     `json:"outputTokens"`
-	CacheReadInputTokens    int     `json:"cacheReadInputTokens"`
-	CacheCreationInputTokens int    `json:"cacheCreationInputTokens"`
-	CostUSD                 float64 `json:"costUSD"`
-	ContextWindow           int     `json:"contextWindow"`
-	MaxOutputTokens         int     `json:"maxOutputTokens"`
+	InputTokens              int     `json:"inputTokens"`
+	OutputTokens             int     `json:"outputTokens"`
+	CacheReadInputTokens     int     `json:"cacheReadInputTokens"`
+	CacheCreationInputTokens int     `json:"cacheCreationInputTokens"`
+	CostUSD                  float64 `json:"costUSD"`
+	ContextWindow            int     `json:"contextWindow"`
+	MaxOutputTokens          int     `json:"maxOutputTokens"`
 }
 
 // ContentBlock é um bloco dentro de uma mensagem assistant.
@@ -44,11 +44,11 @@ type InnerMessage struct {
 
 // RateLimitInfo dados do evento rate_limit_event.
 type RateLimitInfo struct {
-	Status        string `json:"status"`
-	ResetsAt      int64  `json:"resetsAt"`
-	RateLimitType string `json:"rateLimitType"`
-	OverageStatus string `json:"overageStatus"`
-	IsUsingOverage bool  `json:"isUsingOverage"`
+	Status         string `json:"status"`
+	ResetsAt       int64  `json:"resetsAt"`
+	RateLimitType  string `json:"rateLimitType"`
+	OverageStatus  string `json:"overageStatus"`
+	IsUsingOverage bool   `json:"isUsingOverage"`
 }
 
 // StreamEvent é o envelope genérico de cada linha JSONL da saída do CLI.
@@ -78,6 +78,14 @@ type StreamEvent struct {
 	ModelUsage   map[string]ModelUsageEntry `json:"modelUsage"`
 	DurationMs   int                        `json:"duration_ms"`
 	NumTurns     int                        `json:"num_turns"`
+}
+
+// DirListing é o resultado de BrowseDirectory — o seletor de pastas do modo
+// navegador. Parent vazio significa que não há nível acima.
+type DirListing struct {
+	Path   string   `json:"path"`
+	Parent string   `json:"parent"`
+	Dirs   []string `json:"dirs"`
 }
 
 // ---- Eventos que o backend emite para o frontend ----
@@ -128,10 +136,10 @@ type UsagePayload struct {
 
 // RateLimitPayload status do limite de 5h.
 type RateLimitPayload struct {
-	Status        string `json:"status"`
-	ResetsAt      int64  `json:"resetsAt"`
-	RateLimitType string `json:"rateLimitType"`
-	IsUsingOverage bool  `json:"isUsingOverage"`
+	Status         string `json:"status"`
+	ResetsAt       int64  `json:"resetsAt"`
+	RateLimitType  string `json:"rateLimitType"`
+	IsUsingOverage bool   `json:"isUsingOverage"`
 }
 
 // ResultPayload fim de um turno.

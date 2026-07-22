@@ -1,0 +1,43 @@
+# Container de build: gera os binários sem exigir toolchain no host.
+#
+# Produz, em build/bin/:
+#   nuevo_gui.exe        -> desktop Windows (amd64)
+#   nuevo-gui-server     -> modo servidor Linux
+#
+# O CLI do Wails não suporta cross-compilation, mas o backend Windows do Wails v2
+# usa go-webview2, que é Go puro — então um `go build` com GOOS=windows e
+# CGO_ENABLED=0 basta. O ícone e o manifest, que normalmente o `wails build`
+# embute, são gerados aqui pelo go-winres.
+#
+# Uso: docker compose --profile build run --rm build
+
+FROM golang:1.25-bookworm
+
+# O nodejs do Debian bookworm é o 18, velho demais para o Vite 7 (exige 20.19+).
+# Trazer o binário da imagem oficial evita depender de repositório externo.
+COPY --from=node:22-bookworm-slim /usr/local/bin/node /usr/local/bin/node
+COPY --from=node:22-bookworm-slim /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+ && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates \
+ && rm -rf /var/lib/apt/lists/* \
+ && go install github.com/tc-hib/go-winres@latest
+
+# O container roda com o UID do host (para os binários saírem com o dono certo),
+# então GOPATH e os caches precisam ser graváveis por qualquer usuário.
+# HOME=/tmp é essencial: rodando com um UID sem entrada no /etc/passwd, o HOME
+# fica indefinido e as ferramentas despejam .cache/, .npm/ e .config/ dentro do
+# repo montado.
+ENV HOME=/tmp \
+    GOCACHE=/tmp/go-build \
+    GOFLAGS=-modcacherw \
+    npm_config_cache=/tmp/npm
+RUN chmod -R a+rwX /go && mkdir -p /tmp/go-build /tmp/npm && chmod 0777 /tmp/go-build /tmp/npm
+
+WORKDIR /src
+
+# O script vem do repo montado, não de uma cópia na imagem: assim editá-lo não
+# exige reconstruir a imagem (e não há risco de rodar uma versão defasada).
+ENTRYPOINT ["bash", "/src/build-in-docker.sh"]

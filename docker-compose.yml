@@ -1,0 +1,53 @@
+# Nuevo GUI via Docker.
+#
+#   docker compose up --build                    # roda a UI em http://localhost:8080
+#   docker compose --profile build run --rm build # gera build/bin/nuevo_gui.exe
+#
+# Copie .env.example para .env antes — CLAUDE_HOME muda por sistema operacional.
+
+services:
+  nuevo-gui:
+    build:
+      context: .
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    # Só na loopback: o app roda o Claude com --permission-mode bypassPermissions,
+    # então quem alcança esta porta tem acesso total ao filesystem do container.
+    ports:
+      - "127.0.0.1:${PORT:-8080}:8080"
+    volumes:
+      # Login já feito na máquina — o app não implementa autenticação própria.
+      # O default fica aqui, e não no .env: a interpolação do compose resolve
+      # ${HOME} contra o ambiente do shell em qualquer versão, enquanto um
+      # ${HOME} escrito dentro do .env pode acabar tratado como literal.
+      # No Windows não existe $HOME: defina CLAUDE_HOME no .env com o caminho.
+      - ${CLAUDE_HOME:-${HOME}/.claude}:/home/claude/.claude
+      # onde o Claude vai trabalhar (ler/escrever arquivos)
+      - ${WORKSPACE:-./workspace}:/workspace
+      # pasta de skills — dentro do workspace, que já existe com o dono certo
+      - ${SKILLS_DIR:-./workspace/skills}:/skills
+    environment:
+      NUEVO_ADDR: ":8080"
+      NUEVO_CWD: /workspace
+      # defina para exigir ?token=... e o header X-Auth-Token
+      NUEVO_TOKEN: ${NUEVO_TOKEN:-}
+    # Em hosts com SELinux (Fedora, RHEL) o bind-mount de ~/.claude é bloqueado
+    # e o Claude reporta "Not logged in". A alternativa seria o sufixo :z nos
+    # volumes, mas ele reetiqueta a sua ~/.claude — o que afeta o Claude Code
+    # que roda fora do container. Ignorado no Docker Desktop (Windows/macOS).
+    security_opt:
+      - label=disable
+    restart: unless-stopped
+
+  build:
+    profiles: ["build"]
+    build:
+      context: .
+      dockerfile: Dockerfile.build
+    volumes:
+      - .:/src
+    security_opt:
+      - label=disable
+    # o build escreve em build/bin/ do repo montado
+    user: "${UID:-1000}:${GID:-1000}"

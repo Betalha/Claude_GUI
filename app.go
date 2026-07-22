@@ -6,9 +6,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
-
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // App struct
@@ -25,13 +24,16 @@ func NewApp() *App {
 	}
 }
 
-// startup é chamado quando o app inicia.
+// startup prepara o estado comum aos dois modos (desktop e servidor).
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
-	a.claude.setContext(ctx)
 
-	// diretório de trabalho padrão = home do usuário
-	if home, err := os.UserHomeDir(); err == nil {
+	// diretório de trabalho padrão = home do usuário, ou NUEVO_CWD quando
+	// definido (no container a home é só onde vivem as credenciais; o que
+	// interessa é o workspace montado).
+	if cwd := os.Getenv("NUEVO_CWD"); cwd != "" {
+		a.claude.SetCwd(cwd)
+	} else if home, err := os.UserHomeDir(); err == nil {
 		a.claude.SetCwd(home)
 	}
 }
@@ -89,22 +91,66 @@ func (a *App) SetWorkingDir(dir string) {
 	a.claude.SetCwd(dir)
 }
 
-// SelectSkillsDirectory abre o diálogo nativo para selecionar pasta de skills.
-func (a *App) SelectSkillsDirectory() (string, error) {
-	dir, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{
-		Title: "Selecionar pasta de skills",
-	})
+// UseSkillsDirectory adota um diretório como fonte de skills: monta a estrutura
+// de plugin, aponta a sessão para ela e devolve as skills encontradas.
+// É o caminho usado tanto pelo diálogo nativo quanto pelo browser de pastas.
+func (a *App) UseSkillsDirectory(dir string) ([]string, error) {
+	if dir == "" {
+		return nil, fmt.Errorf("nenhum diretório informado")
+	}
+	abs, err := filepath.Abs(dir)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	if dir != "" {
-		a.skillsDir = dir
-		if err := a.SetupSkillsPlugin(dir); err != nil {
-			return dir, fmt.Errorf("erro ao configurar plugin: %w", err)
+	if fi, err := os.Stat(abs); err != nil {
+		return nil, err
+	} else if !fi.IsDir() {
+		return nil, fmt.Errorf("%s não é um diretório", abs)
+	}
+
+	if err := a.SetupSkillsPlugin(abs); err != nil {
+		return nil, fmt.Errorf("erro ao configurar plugin: %w", err)
+	}
+	a.skillsDir = abs
+	a.claude.SetSkillsPluginDir(abs)
+
+	return a.ListSkillsFromDirectory(abs)
+}
+
+// BrowseDirectory lista os subdiretórios de um caminho, para o seletor de pastas
+// do modo navegador (onde não existe diálogo nativo). Caminho vazio = home.
+func (a *App) BrowseDirectory(path string) (DirListing, error) {
+	if path == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return DirListing{}, err
 		}
-		a.claude.SetSkillsPluginDir(dir)
+		path = home
 	}
-	return dir, nil
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return DirListing{}, err
+	}
+	entries, err := os.ReadDir(abs)
+	if err != nil {
+		return DirListing{}, err
+	}
+
+	dirs := []string{}
+	for _, e := range entries {
+		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+			continue
+		}
+		dirs = append(dirs, e.Name())
+	}
+	sort.Strings(dirs)
+
+	// no topo da árvore filepath.Dir devolve o próprio caminho: sinaliza com ""
+	parent := filepath.Dir(abs)
+	if parent == abs {
+		parent = ""
+	}
+	return DirListing{Path: abs, Parent: parent, Dirs: dirs}, nil
 }
 
 // ListSkillsFromDirectory retorna os nomes das subpastas (skills) no diretório.

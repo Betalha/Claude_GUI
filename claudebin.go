@@ -8,49 +8,21 @@ import (
 	"sync"
 )
 
-// Apps abertos pelo Finder/Dock (macOS) ou por um .desktop (Linux) não herdam o
-// PATH do shell — recebem apenas o mínimo do launchd/systemd. Por isso tanto o
-// binário 'claude' quanto o 'node' que ele usa precisam ser procurados nos
-// diretórios usuais de instalação, e não só no PATH herdado.
+// Apps abertos pelo Finder/Dock (macOS), por um .desktop (Linux) ou pelo
+// Explorer (Windows) não herdam o PATH do shell — recebem apenas o mínimo do
+// launchd/systemd/Explorer. Por isso tanto o binário 'claude' quanto o 'node'
+// que ele usa precisam ser procurados nos diretórios usuais de instalação, e
+// não só no PATH herdado.
+//
+// As partes específicas de cada plataforma — quais diretórios procurar, quais
+// nomes de arquivo o binário pode ter e como esconder a janela de console —
+// ficam em claudebin_unix.go e claudebin_windows.go.
 
 var (
 	resolveOnce sync.Once
 	claudeBin   string // caminho do 'claude' (vazio se não encontrado)
 	claudeEnv   string // PATH ampliado usado nos subprocessos
 )
-
-// extraBinDirs lista os diretórios onde o claude/node costumam ser instalados.
-func extraBinDirs() []string {
-	dirs := []string{
-		"/opt/homebrew/bin", // Homebrew (Apple Silicon)
-		"/usr/local/bin",    // Homebrew (Intel) e instalações manuais
-		"/usr/bin",
-	}
-
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return dirs
-	}
-	dirs = append(dirs,
-		filepath.Join(home, ".claude", "local"), // instalador oficial do Claude Code
-		filepath.Join(home, ".local", "bin"),
-		filepath.Join(home, "bin"),
-		filepath.Join(home, ".bun", "bin"),
-		filepath.Join(home, ".volta", "bin"),
-		filepath.Join(home, ".asdf", "shims"),
-	)
-	// versões do node gerenciadas pelo nvm
-	if nvm, err := filepath.Glob(filepath.Join(home, ".nvm", "versions", "node", "*", "bin")); err == nil {
-		dirs = append(dirs, nvm...)
-	}
-	return dirs
-}
-
-// isExecutable indica se o caminho é um arquivo com bit de execução.
-func isExecutable(path string) bool {
-	fi, err := os.Stat(path)
-	return err == nil && !fi.IsDir() && fi.Mode()&0111 != 0
-}
 
 func resolveClaude() {
 	dirs := extraBinDirs()
@@ -69,14 +41,17 @@ func resolveClaude() {
 	}
 
 	// procura o binário: primeiro no PATH herdado, depois nos diretórios extras.
+	// No Windows o LookPath já resolve as extensões do PATHEXT.
 	if bin, err := exec.LookPath("claude"); err == nil {
 		claudeBin = bin
 		return
 	}
 	for _, d := range dirs {
-		if candidate := filepath.Join(d, "claude"); isExecutable(candidate) {
-			claudeBin = candidate
-			return
+		for _, name := range binaryNames() {
+			if candidate := filepath.Join(d, name); isExecutable(candidate) {
+				claudeBin = candidate
+				return
+			}
 		}
 	}
 }
@@ -94,7 +69,8 @@ func claudeCommand(args ...string) (*exec.Cmd, error) {
 	if bin == "" {
 		return nil, fmt.Errorf("binário 'claude' não encontrado no PATH")
 	}
-	cmd := exec.Command(bin, args...)
+	cmd := newCommand(bin, args...)
 	cmd.Env = append(os.Environ(), "PATH="+claudeEnv)
+	hideWindow(cmd)
 	return cmd, nil
 }
