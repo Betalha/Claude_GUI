@@ -4,6 +4,7 @@ export namespace main {
 	    path: string;
 	    parent: string;
 	    dirs: string[];
+	    files: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new DirListing(source);
@@ -14,6 +15,7 @@ export namespace main {
 	        this.path = source["path"];
 	        this.parent = source["parent"];
 	        this.dirs = source["dirs"];
+	        this.files = source["files"];
 	    }
 	}
 

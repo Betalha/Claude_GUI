@@ -80,12 +80,14 @@ type StreamEvent struct {
 	NumTurns     int                        `json:"num_turns"`
 }
 
-// DirListing é o resultado de BrowseDirectory — o seletor de pastas do modo
-// navegador. Parent vazio significa que não há nível acima.
+// DirListing é o resultado de BrowseDirectory. Parent vazio significa que não há
+// nível acima. Dirs e Files são separados: o seletor de pasta de skills usa só
+// Dirs; o seletor de arquivos/pastas do chat usa ambos.
 type DirListing struct {
 	Path   string   `json:"path"`
 	Parent string   `json:"parent"`
 	Dirs   []string `json:"dirs"`
+	Files  []string `json:"files"`
 }
 
 // ---- Eventos que o backend emite para o frontend ----

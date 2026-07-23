@@ -106,10 +106,30 @@ Instale com:
 '@
 }
 
-if ($Command -ne 'webview2' -and -not (Get-Command claude -ErrorAction SilentlyContinue)) {
-  Write-Host 'aviso: Claude CLI não encontrado no PATH.' -ForegroundColor Yellow
-  Write-Host '       O app procura em outros locais, mas se não achar, instale com:' -ForegroundColor Yellow
-  Write-Host '       irm https://claude.ai/install.ps1 | iex' -ForegroundColor Yellow
+# O instalador nativo não adiciona %USERPROFILE%\.local\bin ao PATH, então
+# Get-Command sozinho acusa ausência em máquina que tem o CLI. Estes são os
+# mesmos diretórios que o app varre em claudebin_windows.go.
+function Test-ClaudeCli {
+  if (Get-Command claude -ErrorAction SilentlyContinue) { return $true }
+  $dirs = @(
+    (Join-Path $env:USERPROFILE '.local\bin')
+    (Join-Path $env:USERPROFILE '.claude\local')
+    (Join-Path $env:LOCALAPPDATA 'Programs\claude')
+    (Join-Path $env:APPDATA 'npm')
+  )
+  foreach ($d in $dirs) {
+    foreach ($n in 'claude.exe', 'claude.cmd', 'claude.bat', 'claude.ps1') {
+      if (Test-Path -PathType Leaf (Join-Path $d $n)) { return $true }
+    }
+  }
+  return $false
+}
+
+if ($Command -ne 'webview2' -and -not (Test-ClaudeCli)) {
+  Write-Host 'aviso: Claude CLI não encontrado.' -ForegroundColor Yellow
+  Write-Host '       Instale com: irm https://claude.ai/install.ps1 | iex' -ForegroundColor Yellow
+  Write-Host '       Depois rode uma vez, pelo caminho completo, para fazer login:' -ForegroundColor Yellow
+  Write-Host '       & "$env:USERPROFILE\.local\bin\claude.exe"' -ForegroundColor Yellow
   Write-Host ''
 }
 

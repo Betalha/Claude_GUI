@@ -24,16 +24,12 @@ func NewApp() *App {
 	}
 }
 
-// startup prepara o estado comum aos dois modos (desktop e servidor).
+// startup prepara o estado inicial da sessão.
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 
-	// diretório de trabalho padrão = home do usuário, ou NUEVO_CWD quando
-	// definido (no container a home é só onde vivem as credenciais; o que
-	// interessa é o workspace montado).
-	if cwd := os.Getenv("NUEVO_CWD"); cwd != "" {
-		a.claude.SetCwd(cwd)
-	} else if home, err := os.UserHomeDir(); err == nil {
+	// diretório de trabalho padrão = home do usuário.
+	if home, err := os.UserHomeDir(); err == nil {
 		a.claude.SetCwd(home)
 	}
 }
@@ -117,8 +113,9 @@ func (a *App) UseSkillsDirectory(dir string) ([]string, error) {
 	return a.ListSkillsFromDirectory(abs)
 }
 
-// BrowseDirectory lista os subdiretórios de um caminho, para o seletor de pastas
-// do modo navegador (onde não existe diálogo nativo). Caminho vazio = home.
+// BrowseDirectory lista o conteúdo de um caminho — subpastas e arquivos, em
+// listas separadas — para os seletores da UI (o de skills usa só as pastas; o do
+// chat usa ambos). Caminho vazio = home.
 func (a *App) BrowseDirectory(path string) (DirListing, error) {
 	if path == "" {
 		home, err := os.UserHomeDir()
@@ -137,20 +134,26 @@ func (a *App) BrowseDirectory(path string) (DirListing, error) {
 	}
 
 	dirs := []string{}
+	files := []string{}
 	for _, e := range entries {
-		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+		if strings.HasPrefix(e.Name(), ".") {
 			continue
 		}
-		dirs = append(dirs, e.Name())
+		if e.IsDir() {
+			dirs = append(dirs, e.Name())
+		} else {
+			files = append(files, e.Name())
+		}
 	}
 	sort.Strings(dirs)
+	sort.Strings(files)
 
 	// no topo da árvore filepath.Dir devolve o próprio caminho: sinaliza com ""
 	parent := filepath.Dir(abs)
 	if parent == abs {
 		parent = ""
 	}
-	return DirListing{Path: abs, Parent: parent, Dirs: dirs}, nil
+	return DirListing{Path: abs, Parent: parent, Dirs: dirs, Files: files}, nil
 }
 
 // ListSkillsFromDirectory retorna os nomes das subpastas (skills) no diretório.

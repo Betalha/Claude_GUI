@@ -8,8 +8,9 @@ import (
 	"sync"
 )
 
-// Emitter entrega um evento ao frontend. O entrypoint decide o transporte:
-// eventos do Wails no desktop, SSE no modo servidor.
+// Emitter entrega um evento ao frontend, via runtime do Wails. É uma indireção
+// (o entrypoint injeta a função em SetEmitter) para o ClaudeManager não depender
+// do Wails diretamente — o que também deixa o parser testável sem subir a UI.
 type Emitter func(event string, data any)
 
 // ClaudeManager gerencia um subprocesso do Claude CLI por turno, mantendo a

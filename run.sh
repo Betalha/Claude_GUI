@@ -5,7 +5,7 @@
 #   ./run.sh build   -> compila o app em build/bin/
 #   ./run.sh          -> executa o app já compilado
 #
-# No Windows use o run.ps1 (PowerShell) ou o Docker — veja o README.
+# No Windows use o run.ps1 (PowerShell) — veja o README.
 set -euo pipefail
 
 # Quando o script é aberto com duplo clique, a janela fecha junto com o shell e
@@ -32,8 +32,7 @@ case "$(uname -s)" in
     ;;
   MINGW*|MSYS*|CYGWIN*)
     die "este script é bash e não funciona no Windows.
-  Use o PowerShell:   .\\run.ps1 dev
-  Ou o Docker:        docker compose up --build"
+  Use o PowerShell:   .\\run.ps1 dev"
     ;;
   *)
     # Fedora e demais distros com webkit2gtk-4.1; remova a tag se tiver a 4.0.

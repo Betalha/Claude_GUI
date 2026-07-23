@@ -260,8 +260,11 @@ func TestBrowseDirectory(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// arquivos não entram na listagem — o seletor é de pastas
+	// arquivos vão para Files (não Dirs); a oculta some das duas listas
 	if err := os.WriteFile(filepath.Join(root, "arquivo.md"), []byte("x"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".secreto"), []byte("x"), 0644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -279,6 +282,11 @@ func TestBrowseDirectory(t *testing.T) {
 		if got.Dirs[i] != want[i] {
 			t.Errorf("Dirs[%d] = %q, quer %q", i, got.Dirs[i], want[i])
 		}
+	}
+
+	// só o arquivo visível entra em Files
+	if len(got.Files) != 1 || got.Files[0] != "arquivo.md" {
+		t.Errorf("Files = %v, quer [arquivo.md]", got.Files)
 	}
 	if got.Path != root {
 		t.Errorf("Path = %q, quer %q", got.Path, root)
