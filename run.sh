@@ -79,12 +79,15 @@ if [ -n "$TAGS" ]; then
   wails_args=(-tags "$TAGS")
 fi
 
+# O bash 3.2 do macOS trata "${arr[@]}" de um array vazio como variável não
+# definida e aborta por causa do -u (só corrigido no bash 4.4). A forma
+# ${arr[@]+"${arr[@]}"} só expande quando há elementos.
 case "$cmd" in
   dev)
-    exec wails dev "${wails_args[@]}"
+    exec wails dev ${wails_args[@]+"${wails_args[@]}"}
     ;;
   build)
-    exec wails build "${wails_args[@]}"
+    exec wails build ${wails_args[@]+"${wails_args[@]}"}
     ;;
   run)
     [ -x "$APP" ] || die "binário não encontrado em $APP — rode ./run.sh build antes"
